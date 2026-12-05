@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Society Maintenance & Outstanding Tracker (FY-Wise)</title>
+  <!-- SheetJS for Native Excel (.xlsx) Export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #1e40af;
+      --primary-hover: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --text: #0f172a;
+      --muted: #64748b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 1180px; margin: 0 auto; }
+
+    /* Header */
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 20px;
+      background: var(--card); padding: 14px 18px; border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 1.3rem; color: var(--primary); }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .fy-select {
+      width: auto; padding: 6px 12px; font-weight: 700; color: var(--primary);
+      border: 2px solid var(--primary); border-radius: 8px; background: #eff6ff; cursor: pointer;
+    }
+    .badge { padding: 6px 12px; border-radius: 20px; font-size: 0.85rem; font-weight: 600; background: #fee2e2; color: var(--danger); }
+    .btn-sm {
+      width: auto; margin: 0; padding: 7px 14px; font-size: 0.85rem; font-weight: 600;
+      background: #334155; color: #fff; border-radius: 6px; border: none; cursor: pointer;
+    }
+    .btn-sm:hover { opacity: 0.9; }
+    .btn-sm.locked { background: var(--primary); }
+    .btn-sm.unlocked { background: var(--danger); }
+    .btn-excel { background: #15803d; }
+    .btn-csv { background: #0369a1; }
+
+    /* Admin Grid */
+    .grid {
+      display: none;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .grid.active { display: grid; }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .card h2 { margin-top: 0; font-size: 1.02rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin: 10px 0 4px; color: #334155; }
+    input, select, textarea, button {
+      width: 100%; padding: 9px 10px; border: 1px solid #cbd5e1;
+      border-radius: 6px; font-size: 0.9rem;
+    }
+    textarea { resize: vertical; font-family: monospace; font-size: 0.82rem; }
+    button.action-btn {
+      background: var(--primary); color: #fff; font-weight: 600;
+      border: none; cursor: pointer; margin-top: 14px;
+    }
+    button.action-btn:hover { background: var(--primary-hover); }
+    button.secondary { background: #0f766e; }
+    button.purple { background: #6d28d9; }
+
+    /* Search, Export & Summary Table */
+    .table-header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 12px;
+    }
+    .table-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .search-box { width: 240px; padding: 7px 10px; }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%; border-collapse: collapse; background: var(--card);
+      border-radius: 8px; overflow: hidden; border: 1px solid var(--border);
+    }
+    th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    th { background: #f1f5f9; font-weight: 600; color: #334155; }
+    tbody tr { cursor: pointer; transition: background 0.15s; }
+    tbody tr:hover { background: #f8fafc; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .due { color: var(--danger); font-weight: 700; }
+    .clear { color: var(--success); font-weight: 600; }
+    .hint { font-size: 0.8rem; color: var(--muted); margin: 8px 0 0; }
+
+    /* Modal Styles */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      align-items: center; justify-content: center; padding: 16px; z-index: 1000;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 600px; border-radius: 12px;
+      padding: 20px; max-height: 85vh; overflow-y: auto; box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    }
+    .modal-top { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 12px; }
+    .modal-top h3 { margin: 0; font-size: 1.1rem; }
+    .close-btn { width: auto; background: #e2e8f0; color: #0f172a; border: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    .tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+    .tag-MAINTENANCE { background: #dbeafe; color: #1e40af; }
+    .tag-EXTRA { background: #fef3c7; color: #92400e; }
+    .tag-PAYMENT { background: #dcfce7; color: #166534; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <div>
+      <h1>Society Maintenance & Dues Tracker</h1>
+      <small style="color: var(--muted);" id="modeLabel">Resident Read-Only View</small>
+    </div>
+    <div class="header-actions">
+      <select id="fySelector" class="fy-select" onchange="renderSummary()" title="Select Financial Year">
+        <option value="2025-26">FY 2025-26</option>
+        <option value="2026-27" selected>FY 2026-27</option>
+        <option value="2027-28">FY 2027-28</option>
+        <option value="2028-29">FY 2028-29</option>
+      </select>
+      <span class="badge" id="totalDueBadge">Closing Pending: ₹0</span>
+      <button class="btn-sm locked" id="adminToggleBtn" onclick="toggleAdminAuth()">Admin Login</button>
+    </div>
+  </header>
+
+  <!-- Admin Entry Panels -->
+  <div class="grid" id="adminControls">
+    <!-- 1. Add / Update Single Room -->
+    <div class="card">
+      <h2>1. Add / Update Single Room</h2>
+      <label>Room No</label>
+      <input type="text" id="roomNo" placeholder="e.g., 101 (Existing updates it)" onblur="loadRoomDefaults()" />
+      <label>Owner Name</label>
+      <input type="text" id="ownerName" placeholder="e.g., Suresh Patil" />
+      <label>Initial Opening Arrears (₹)</label>
+      <input type="number" id="openingBal" value="0" />
+      <label>Default Monthly Maintenance Rate (₹)</label>
+      <input type="number" id="monthlyRate" value="1500" />
+      <button class="action-btn" onclick="saveRoom()">Save / Update Room</button>
+    </div>
+
+    <!-- 2. Bulk Room Upload (Paste from Excel) -->
+    <div class="card">
+      <h2>2. Bulk Room Upload (Excel Paste)</h2>
+      <label>Paste Rows: <code>Room, Owner, Opening, Rate</code></label>
+      <textarea id="bulkRoomsInput" rows="7" placeholder="101, Suresh Patil, 3000, 1500&#10;102, Ramesh Kulkarni, 0, 1500&#10;103, Anita Deshmukh, 4500, 2000"></textarea>
+      <small style="display:block; color:var(--muted); margin-top:4px; font-size:0.78rem;">
+        Copy 4 columns directly from Excel (Tab-separated) or use commas.
+      </small>
+      <button class="action-btn purple" onclick="bulkUploadRooms()">Import All Rooms</button>
+    </div>
+
+    <!-- 3. Post Monthly Maintenance or Extra Charge -->
+    <div class="card">
+      <h2>3. Post Monthly / Extra Charge</h2>
+      <label>Charge Type</label>
+      <select id="chargeType" onchange="toggleTargetRoom()">
+        <option value="MAINTENANCE">Monthly Maintenance (All Rooms - Default Rates)</option>
+        <option value="EXTRA_ALL">Extra Charge (All Rooms - Fixed Amount)</option>
+        <option value="EXTRA_SINGLE">Extra Charge (Single Room)</option>
+      </select>
+      <div id="targetRoomWrap" style="display:none;">
+        <label>Select Target Room</label>
+        <select id="targetRoomSelect"></select>
+      </div>
+      <label>Billing Month</label>
+      <input type="month" id="chargeMonth" value="2026-12" />
+      <label>Description</label>
+      <input type="text" id="chargeDesc" placeholder="e.g., Dec Maintenance / Water Tanker" />
+      <label>Amount (₹) <small style="font-weight:normal;">(0 = use each room's rate)</small></label>
+      <input type="number" id="chargeAmount" value="0" />
+      <button class="action-btn secondary" onclick="postCharge()">Post Charge</button>
+    </div>
+
+    <!-- 4. Record Payment Collection -->
+    <div class="card">
+      <h2>4. Record Payment Received</h2>
+      <label>Room No</label>
+      <select id="payRoomSelect"></select>
+      <label>Payment Date</label>
+      <input type="date" id="payDate" />
+      <label>Amount Received (₹)</label>
+      <input type="number" id="payAmount" placeholder="e.g., 1500" />
+      <label>Payment Mode / Reference</label>
+      <input type="text" id="payNote" placeholder="e.g., UPI Ref #8912 / Cash" />
+      <button class="action-btn" onclick="recordPayment()">Record Payment</button>
+    </div>
+  </div>
+
+  <!-- Live Room-Wise Outstanding Summary -->
+  <div class="card">
+    <div class="table-header">
+      <h2 style="border:none; margin:0; padding:0;" id="summaryHeading">FY 2026-27 Outstanding Summary</h2>
+      <div class="table-tools">
+        <input type="text" id="searchInput" class="search-box" placeholder="Search Room or Owner..." oninput="renderSummary()" />
+        <button class="btn-sm btn-csv" onclick="exportCSV()">Export CSV</button>
+        <button class="btn-sm btn-excel" onclick="exportExcel()">Export Excel</button>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Room</th>
+            <th>Owner Name</th>
+            <th class="num">Monthly Rate (₹)</th>
+            <th class="num">Opening Bal. (₹)</th>
+            <th class="num">Maint. Billed (₹)</th>
+            <th class="num">Extra (₹)</th>
+            <th class="num">Paid (₹)</th>
+            <th class="num">Closing Due (₹)</th>
+          </tr>
+        </thead>
+        <tbody id="summaryBody"></tbody>
+      </table>
+    </div>
+    <p class="hint">Tip: Click any room row for its itemized statement. Export buttons download the currently selected Financial Year report.</p>
+  </div>
+</div>
+
+<!-- Admin Password Modal -->
+<div class="modal-backdrop" id="passwordModal">
+  <div class="modal" style="max-width: 360px;">
+    <div class="modal-top">
+      <h3>Admin Verification</h3>
+      <button class="close-btn" onclick="closeModal('passwordModal')">✕</button>
+    </div>
+    <label>Enter Admin Password</label>
+    <input type="password" id="adminPwdInput" placeholder="Enter password..." onkeydown="if(event.key==='Enter') verifyPassword()" />
+    <button class="action-btn" onclick="verifyPassword()">Unlock Entry Controls</button>
+  </div>
+</div>
+
+<!-- Room Itemized Statement Modal -->
+<div class="modal-backdrop" id="statementModal">
+  <div class="modal">
+    <div class="modal-top">
+      <h3 id="modalRoomTitle">Room Statement</h3>
+      <button class="close-btn" onclick="closeModal('statementModal')">✕</button>
+    </div>
+    <div id="modalRoomSummary" style="margin-bottom:12px; font-size:0.9rem; line-height:1.5;"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Month / Date</th>
+            <th>Type</th>
+            <th>Description</th>
+            <th class="num">Amount (₹)</th>
+          </tr>
+        </thead>
+        <tbody id="modalLedgerBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase Modular SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import {
+    getFirestore, collection, doc, setDoc, addDoc, onSnapshot, writeBatch, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig1 = {
+    apiKey: "YOUR_API_KEY",
+    authDomain: "YOUR_PROJECT.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT.appspot.com",
+    messagingSenderId: "YOUR_SENDER_ID",
+    appId: "YOUR_APP_ID"
+  };
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyCl8OZPgVg5eUwfOmgOzgSY61kp6Tz-f3M",
+    authDomain: "housingsocietyapp-edbcb.firebaseapp.com",
+    databaseURL: "https://housingsocietyapp-edbcb-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "housingsocietyapp-edbcb",
+    storageBucket: "housingsocietyapp-edbcb.firebasestorage.app",
+    messagingSenderId: "1044547229709",
+    appId: "1:1044547229709:web:4d361eb54a21d298259d44"
+  };
+
+  const ADMIN_PASSWORD = "society2026";
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  document.getElementById("payDate").valueAsDate = new Date();
+
+  let isAdmin = false;
+  let roomsMap = {};
+  let ledgerList = [];
+
+  function getFinancialYear(dateOrMonthStr) {
+    if (!dateOrMonthStr || dateOrMonthStr.length < 7) return "2026-27";
+    const year = parseInt(dateOrMonthStr.slice(0, 4), 10);
+    const month = parseInt(dateOrMonthStr.slice(5, 7), 10);
+    const startYear = month >= 4 ? year : year - 1;
+    const endYearShort = String(startYear + 1).slice(-2);
+    return `${startYear}-${endYearShort}`;
+  }
+
+  function fyStartYear(fy) {
+    return parseInt(fy.split("-")[0], 10);
+  }
+
+  onSnapshot(collection(db, "rooms"), (snap) => {
+    roomsMap = {};
+    const paySelect = document.getElementById("payRoomSelect");
+    const targetSelect = document.getElementById("targetRoomSelect");
+    paySelect.innerHTML = "";
+    targetSelect.innerHTML = "";
+
+    const sortedDocs = snap.docs.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+    sortedDocs.forEach((d) => {
+      roomsMap[d.id] = d.data();
+      const label = `${d.id} - ${d.data().ownerName} (₹${d.data().monthlyRate}/m)`;
+      paySelect.add(new Option(label, d.id));
+      targetSelect.add(new Option(label, d.id));
+    });
+    renderSummary();
+  });
+
+  onSnapshot(collection(db, "ledger"), (snap) => {
+    ledgerList = snap.docs.map((d) => ({
+      id: d.id,
+      ...d.data(),
+      fy: d.data().fy || getFinancialYear(d.data().month)
+    }));
+    renderSummary();
+  });
+
+  window.loadRoomDefaults = () => {
+    const rNo = document.getElementById("roomNo").value.trim();
+    if (roomsMap[rNo]) {
+      document.getElementById("ownerName").value = roomsMap[rNo].ownerName || "";
+      document.getElementById("openingBal").value = roomsMap[rNo].openingBalance || 0;
+      document.getElementById("monthlyRate").value = roomsMap[rNo].monthlyRate || 1500;
+    }
+  };
+
+  // --- BULK ROOM UPLOAD ---
+  window.bulkUploadRooms = async () => {
+    if (!isAdmin) return alert("Admin access required.");
+    const raw = document.getElementById("bulkRoomsInput").value.trim();
+    if (!raw) return alert("Paste room rows first.");
+
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const batch = writeBatch(db);
+    let count = 0;
+
+    for (const line of lines) {
+      // Split by Tab (Excel copy-paste) or Comma
+      const parts = line.includes("\t") ? line.split("\t") : line.split(",");
+      if (parts.length < 2) continue;
+
+      const roomNo = parts[0].trim();
+      const ownerName = parts[1].trim();
+      const openingBalance = Number((parts[2] || "0").replace(/[^0-9.-]/g, "")) || 0;
+      const monthlyRate = Number((parts[3] || "1500").replace(/[^0-9.-]/g, "")) || 1500;
+
+      // Skip header line if copied from Excel
+      if (!roomNo || roomNo.toLowerCase().includes("room") || ownerName.toLowerCase().includes("owner")) continue;
+
+      batch.set(doc(db, "rooms", roomNo), {
+        roomNo,
+        ownerName,
+        openingBalance,
+        monthlyRate,
+        active: true
+      });
+      count++;
+    }
+
+    if (count === 0) return alert("No valid rows found. Format: RoomNo, OwnerName, OpeningBalance, MonthlyRate");
+
+    await batch.commit();
+    document.getElementById("bulkRoomsInput").value = "";
+    alert(`Successfully imported/updated ${count} rooms!`);
+  };
+
+  function calculateRoomFY(roomNo, selectedFY) {
+    const r = roomsMap[roomNo];
+    const baseOpening = Number(r.openingBalance || 0);
+    const selStart = fyStartYear(selectedFY);
+    const allRoomEntries = ledgerList.filter(e => e.roomNo === roomNo);
+
+    const priorEntries = allRoomEntries.filter(e => fyStartYear(e.fy) < selStart);
+    const priorCharges = priorEntries.filter(e => e.type === "MAINTENANCE" || e.type === "EXTRA").reduce((s, e) => s + Number(e.amount), 0);
+    const priorPaid = priorEntries.filter(e => e.type === "PAYMENT").reduce((s, e) => s + Number(e.amount), 0);
+    const fyOpening = baseOpening + priorCharges - priorPaid;
+
+    const fyEntries = allRoomEntries.filter(e => e.fy === selectedFY);
+    const maint = fyEntries.filter(e => e.type === "MAINTENANCE").reduce((s, e) => s + Number(e.amount), 0);
+    const extra = fyEntries.filter(e => e.type === "EXTRA").reduce((s, e) => s + Number(e.amount), 0);
+    const paid  = fyEntries.filter(e => e.type === "PAYMENT").reduce((s, e) => s + Number(e.amount), 0);
+    const closing = fyOpening + maint + extra - paid;
+
+    return { fyOpening, maint, extra, paid, closing, fyEntries };
+  }
+
+  function getFilteredSummaryRows() {
+    const selectedFY = document.getElementById("fySelector").value;
+    const filter = document.getElementById("searchInput").value.trim().toLowerCase();
+    const rows = [];
+
+    Object.keys(roomsMap)
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      .forEach((roomNo) => {
+        const r = roomsMap[roomNo];
+        if (filter && !roomNo.toLowerCase().includes(filter) && !r.ownerName.toLowerCase().includes(filter)) return;
+        const calc = calculateRoomFY(roomNo, selectedFY);
+        rows.push({
+          roomNo,
+          ownerName: r.ownerName,
+          monthlyRate: Number(r.monthlyRate || 1500),
+          ...calc
+        });
+      });
+
+    return { selectedFY, rows };
+  }
+
+  window.renderSummary = () => {
+    const { selectedFY, rows } = getFilteredSummaryRows();
+    document.getElementById("summaryHeading").textContent = `FY ${selectedFY} Outstanding Summary`;
+
+    const tbody = document.getElementById("summaryBody");
+    tbody.innerHTML = "";
+    let grandTotalClosing = 0;
+
+    rows.forEach((row) => {
+      if (row.closing > 0) grandTotalClosing += row.closing;
+
+      const tr = document.createElement("tr");
+      tr.onclick = () => openStatement(row.roomNo);
+      tr.innerHTML = `
+        <td><strong>${row.roomNo}</strong></td>
+        <td>${row.ownerName}</td>
+        <td class="num">₹${row.monthlyRate.toLocaleString("en-IN")}</td>
+        <td class="num">${row.fyOpening.toLocaleString("en-IN")}</td>
+        <td class="num">${row.maint.toLocaleString("en-IN")}</td>
+        <td class="num">${row.extra.toLocaleString("en-IN")}</td>
+        <td class="num">${row.paid.toLocaleString("en-IN")}</td>
+        <td class="num ${row.closing > 0 ? 'due' : 'clear'}">${row.closing.toLocaleString("en-IN")}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    document.getElementById("totalDueBadge").textContent = `FY ${selectedFY} Pending: ₹${grandTotalClosing.toLocaleString("en-IN")}`;
+  };
+
+  window.exportCSV = () => {
+    const { selectedFY, rows } = getFilteredSummaryRows();
+    if (rows.length === 0) return alert("No records to export.");
+
+    const headers = [
+      "Room No", "Owner Name", "Monthly Rate", "Opening Balance",
+      "Maintenance Billed", "Extra Charges", "Total Paid", "Closing Outstanding"
+    ];
+
+    let totals = { opening: 0, maint: 0, extra: 0, paid: 0, closing: 0 };
+    const csvLines = [headers.join(",")];
+
+    rows.forEach(r => {
+      totals.opening += r.fyOpening;
+      totals.maint += r.maint;
+      totals.extra += r.extra;
+      totals.paid += r.paid;
+      totals.closing += r.closing;
+
+      csvLines.push([
+        `"${r.roomNo}"`,
+        `"${r.ownerName.replace(/"/g, '""')}"`,
+        r.monthlyRate,
+        r.fyOpening,
+        r.maint,
+        r.extra,
+        r.paid,
+        r.closing
+      ].join(","));
+    });
+
+    csvLines.push([
+      `"TOTAL"`, `""`, `""`,
+      totals.opening, totals.maint, totals.extra, totals.paid, totals.closing
+    ].join(","));
+
+    const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = `Society_Maintenance_FY_${selectedFY}.csv`;
+    link.click();
+  };
+
+  window.exportExcel = () => {
+    const { selectedFY, rows } = getFilteredSummaryRows();
+    if (rows.length === 0) return alert("No records to export.");
+
+    let totals = { opening: 0, maint: 0, extra: 0, paid: 0, closing: 0 };
+
+    const summaryData = rows.map(r => {
+      totals.opening += r.fyOpening;
+      totals.maint += r.maint;
+      totals.extra += r.extra;
+      totals.paid += r.paid;
+      totals.closing += r.closing;
+
+      return {
+        "Room No": r.roomNo,
+        "Owner Name": r.ownerName,
+        "Monthly Rate (₹)": r.monthlyRate,
+        "Opening Balance (₹)": r.fyOpening,
+        "Maintenance Billed (₹)": r.maint,
+        "Extra Charges (₹)": r.extra,
+        "Total Paid (₹)": r.paid,
+        "Closing Outstanding (₹)": r.closing
+      };
+    });
+
+    summaryData.push({
+      "Room No": "TOTAL",
+      "Owner Name": "",
+      "Monthly Rate (₹)": "",
+      "Opening Balance (₹)": totals.opening,
+      "Maintenance Billed (₹)": totals.maint,
+      "Extra Charges (₹)": totals.extra,
+      "Total Paid (₹)": totals.paid,
+      "Closing Outstanding (₹)": totals.closing
+    });
+
+    const fyLedgerData = ledgerList
+      .filter(e => e.fy === selectedFY)
+      .sort((a, b) => a.roomNo.localeCompare(b.roomNo, undefined, { numeric: true }) || (a.month || "").localeCompare(b.month || ""))
+      .map(e => ({
+        "Room No": e.roomNo,
+        "Owner Name": roomsMap[e.roomNo]?.ownerName || "",
+        "Financial Year": e.fy,
+        "Date / Month": e.date || e.month || "",
+        "Entry Type": e.type,
+        "Description": e.description,
+        "Amount (₹)": Number(e.amount)
+      }));
+
+    const wb = XLSX.utils.book_new();
+    const wsSummary = XLSX.utils.json_to_sheet(summaryData);
+    const wsLedger = XLSX.utils.json_to_sheet(fyLedgerData.length ? fyLedgerData : [{ Note: "No transactions recorded in this FY" }]);
+
+    XLSX.utils.book_append_sheet(wb, wsSummary, `Summary_FY_${selectedFY}`);
+    XLSX.utils.book_append_sheet(wb, wsLedger, `Ledger_FY_${selectedFY}`);
+
+    XLSX.writeFile(wb, `Society_Maintenance_FY_${selectedFY}.xlsx`);
+  };
+
+  window.openStatement = (roomNo) => {
+    const r = roomsMap[roomNo];
+    if (!r) return;
+    const selectedFY = document.getElementById("fySelector").value;
+    const { fyOpening, closing, fyEntries } = calculateRoomFY(roomNo, selectedFY);
+    const sortedEntries = [...fyEntries].sort((a, b) => (a.month || "").localeCompare(b.month || ""));
+
+    document.getElementById("modalRoomTitle").textContent = `Room ${roomNo} (${r.ownerName}) — FY ${selectedFY}`;
+    document.getElementById("modalRoomSummary").innerHTML = `
+      <div>Default Monthly Rate: <strong>₹${Number(r.monthlyRate || 1500).toLocaleString("en-IN")}</strong></div>
+      <div>Opening Balance (01-Apr-${fyStartYear(selectedFY)}): <strong>₹${fyOpening.toLocaleString("en-IN")}</strong></div>
+      <div>Closing Outstanding: <strong class="${closing > 0 ? 'due' : 'clear'}">₹${closing.toLocaleString("en-IN")}</strong></div>
+    `;
+
+    const body = document.getElementById("modalLedgerBody");
+    body.innerHTML = sortedEntries.length === 0
+      ? `<tr><td colspan="4" style="text-align:center; color:#64748b;">No transactions recorded in FY ${selectedFY}.</td></tr>`
+      : sortedEntries.map(e => `
+          <tr>
+            <td>${e.date || e.month || "-"}</td>
+            <td><span class="tag tag-${e.type}">${e.type}</span></td>
+            <td>${e.description}</td>
+            <td class="num">${e.type === "PAYMENT" ? "-" : "+"}₹${Number(e.amount).toLocaleString("en-IN")}</td>
+          </tr>
+        `).join("");
+
+    document.getElementById("statementModal").classList.add("open");
+  };
+
+  window.toggleAdminAuth = () => {
+    if (isAdmin) {
+      isAdmin = false;
+      document.getElementById("adminControls").classList.remove("active");
+      document.getElementById("adminToggleBtn").textContent = "Admin Login";
+      document.getElementById("adminToggleBtn").className = "btn-sm locked";
+      document.getElementById("modeLabel").textContent = "Resident Read-Only View";
+    } else {
+      document.getElementById("adminPwdInput").value = "";
+      document.getElementById("passwordModal").classList.add("open");
+      setTimeout(() => document.getElementById("adminPwdInput").focus(), 100);
+    }
+  };
+
+  window.verifyPassword = () => {
+    if (document.getElementById("adminPwdInput").value === ADMIN_PASSWORD) {
+      isAdmin = true;
+      closeModal("passwordModal");
+      document.getElementById("adminControls").classList.add("active");
+      document.getElementById("adminToggleBtn").textContent = "Lock Admin";
+      document.getElementById("adminToggleBtn").className = "btn-sm unlocked";
+      document.getElementById("modeLabel").textContent = "Admin Mode Unlocked";
+    } else {
+      alert("Incorrect password.");
+    }
+  };
+
+  window.closeModal = (id) => document.getElementById(id).classList.remove("open");
+
+  window.toggleTargetRoom = () => {
+    const isSingle = document.getElementById("chargeType").value === "EXTRA_SINGLE";
+    document.getElementById("targetRoomWrap").style.display = isSingle ? "block" : "none";
+  };
+
+  window.saveRoom = async () => {
+    if (!isAdmin) return alert("Admin access required.");
+    const roomNo = document.getElementById("roomNo").value.trim();
+    const ownerName = document.getElementById("ownerName").value.trim();
+    const openingBalance = Number(document.getElementById("openingBal").value || 0);
+    const monthlyRate = Number(document.getElementById("monthlyRate").value || 1500);
+    if (!roomNo || !ownerName) return alert("Please enter Room No and Owner Name.");
+
+    await setDoc(doc(db, "rooms", roomNo), { roomNo, ownerName, openingBalance, monthlyRate, active: true });
+    alert(`Room ${roomNo} saved with monthly rate ₹${monthlyRate}.`);
+  };
+
+  window.postCharge = async () => {
+    if (!isAdmin) return alert("Admin access required.");
+    const mode = document.getElementById("chargeType").value;
+    const month = document.getElementById("chargeMonth").value;
+    const fy = getFinancialYear(month);
+    const desc = document.getElementById("chargeDesc").value.trim() || `${month} Maintenance`;
+    const customAmt = Number(document.getElementById("chargeAmount").value || 0);
+
+    if (mode === "MAINTENANCE") {
+      const alreadyBilled = ledgerList.some(e => e.type === "MAINTENANCE" && e.month === month);
+      if (alreadyBilled && !confirm(`Monthly maintenance for ${month} already posted. Post again?`)) return;
+    }
+
+    const batch = writeBatch(db);
+    if (mode === "EXTRA_SINGLE") {
+      const target = document.getElementById("targetRoomSelect").value;
+      if (!target || customAmt <= 0) return alert("Select a room and enter an amount.");
+      batch.set(doc(collection(db, "ledger")), {
+        roomNo: target, month, fy, type: "EXTRA", description: desc, amount: customAmt, createdAt: serverTimestamp()
+      });
+    } else {
+      const entryType = mode === "MAINTENANCE" ? "MAINTENANCE" : "EXTRA";
+      Object.values(roomsMap).forEach((r) => {
+        if (!r.active) return;
+        const amt = (mode === "MAINTENANCE" && customAmt === 0) ? Number(r.monthlyRate || 1500) : customAmt;
+        if (amt > 0) {
+          batch.set(doc(collection(db, "ledger")), {
+            roomNo: r.roomNo, month, fy, type: entryType, description: desc, amount: amt, createdAt: serverTimestamp()
+          });
+        }
+      });
+    }
+
+    await batch.commit();
+    document.getElementById("chargeDesc").value = "";
+    alert(`Charges posted successfully under FY ${fy}!`);
+  };
+
+  window.recordPayment = async () => {
+    if (!isAdmin) return alert("Admin access required.");
+    const roomNo = document.getElementById("payRoomSelect").value;
+    const date = document.getElementById("payDate").value || new Date().toISOString().slice(0, 10);
+    const month = date.slice(0, 7);
+    const fy = getFinancialYear(date);
+    const amount = Number(document.getElementById("payAmount").value || 0);
+    const description = document.getElementById("payNote").value.trim() || "Payment Received";
+    if (!roomNo || amount <= 0) return alert("Select a room and enter a valid payment amount.");
+
+    await addDoc(collection(db, "ledger"), {
+      roomNo, date, month, fy, type: "PAYMENT", description, amount, createdAt: serverTimestamp()
+    });
+    document.getElementById("payAmount").value = "";
+    document.getElementById("payNote").value = "";
+    alert(`Payment of ₹${amount} recorded for Room ${roomNo}.`);
+  };
+</script>
+</body>
+</html>
